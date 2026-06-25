@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hasil Analisis – NutriCheck</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--g:#2E7D32;--gd:#1B5E20;--gl:#66BB6A;--gxl:#E8F5E9;--org:#E65100;--red:#c62828;}
+body{font-family:'Segoe UI',sans-serif;background:#f4f6f9;}
+.navbar{background:var(--gd)!important;}
+.navbar-brand{font-weight:700;color:#fff!important;}
+.card{border:none;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);}
+.card-header-green{background:var(--g);color:#fff;border-radius:12px 12px 0 0!important;padding:1rem 1.25rem;}
+.card-header-blue{background:#1565C0;color:#fff;border-radius:12px 12px 0 0!important;padding:1rem 1.25rem;}
+.card-header-orange{background:var(--org);color:#fff;border-radius:12px 12px 0 0!important;padding:1rem 1.25rem;}
+
+.status-optimal{background:linear-gradient(135deg,#1B5E20,#2E7D32);color:#fff;}
+.status-baik{background:linear-gradient(135deg,#2E7D32,#66BB6A);color:#fff;}
+.status-defisiensi{background:linear-gradient(135deg,#1565C0,#1976D2);color:#fff;}
+.status-lebih{background:linear-gradient(135deg,#E65100,#F57C00);color:#fff;}
+
+.hero-result{padding:2rem 0 1.5rem;color:#fff;}
+.pct-bar{height:14px;border-radius:7px;transition:width .6s;}
+.pct-bar-ok{background:linear-gradient(90deg,#43A047,#66BB6A);}
+.pct-bar-low{background:linear-gradient(90deg,#e53935,#ef9a9a);}
+.pct-bar-high{background:linear-gradient(90deg,#E65100,#FF8F00);}
+
+.rule-card{border-radius:10px;padding:1rem;margin-bottom:.75rem;}
+.rule-defisiensi{background:#EFF6FF;border-left:4px solid #1565C0;}
+.rule-optimal{background:var(--gxl);border-left:4px solid var(--g);}
+.rule-baik{background:var(--gxl);border-left:4px solid var(--g);}
+.rule-lebih{background:#FFF3E0;border-left:4px solid var(--org);}
+
+.rec-food{background:#fff;border:1px solid #e0e0e0;border-radius:8px;
+  padding:.5rem .75rem;margin-bottom:.4rem;font-size:.85rem;}
+.rec-food strong{color:var(--gd);}
+
+.food-table td, .food-table th{font-size:.85rem;padding:.5rem .75rem;}
+
+@media print{.no-print{display:none!important;}.card{box-shadow:none;}}
+</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg shadow-sm no-print">
+  <div class="container">
+    <a class="navbar-brand" href="/"><i class="fas fa-leaf me-2"></i>NutriCheck</a>
+    <div class="ms-auto d-flex gap-2">
+      <a href="/" class="btn btn-outline-light btn-sm"><i class="fas fa-plus me-1"></i>Analisis Baru</a>
+      <a href="/history" class="btn btn-outline-light btn-sm"><i class="fas fa-history me-1"></i>Riwayat</a>
+      <button onclick="window.print()" class="btn btn-light btn-sm"><i class="fas fa-print me-1"></i>Cetak</button>
+    </div>
+  </div>
+</nav>
+
+{% set overall = namespace(val='') %}
+{% for r in data.rules %}
+  {% if r.status == 'optimal' %}{% set overall.val = 'optimal' %}{% endif %}
+{% endfor %}
+{% if overall.val == '' %}
+  {% for r in data.rules %}
+    {% if r.status == 'defisiensi' %}{% set overall.val = 'defisiensi' %}{% endif %}
+  {% endfor %}
+{% endif %}
+{% if overall.val == '' %}{% set overall.val = 'baik' %}{% endif %}
+
+{% set status_class = 'status-' + overall.val %}
+{% set status_label = 'OPTIMAL' if overall.val=='optimal' else ('BAIK' if overall.val=='baik' else ('PERLU PERHATIAN' if overall.val=='defisiensi' else 'KELEBIHAN')) %}
+{% set status_icon = 'fa-star' if overall.val=='optimal' else ('fa-check-circle' if overall.val=='baik' else ('fa-exclamation-triangle' if overall.val=='defisiensi' else 'fa-arrow-circle-up')) %}
+
+<div class="hero-result {{ status_class }}">
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-md-8">
+        <h2 class="fw-bold mb-1">
+          <i class="fas {{ status_icon }} me-2"></i>
+          Hasil Analisis Gizi – {{ status_label }}
+        </h2>
+        <p class="mb-0 opacity-90">
+          <strong>{{ data.nama }}</strong> &nbsp;·&nbsp;
+          {{ data.usia }} tahun &nbsp;·&nbsp;
+          {{ 'Laki-laki' if data.gender=='L' else 'Perempuan' }} &nbsp;·&nbsp;
+          Kelompok {{ data.grp }} tahun &nbsp;·&nbsp;
+          {{ data.created_at }}
+        </p>
+      </div>
+      <div class="col-md-4 text-end d-none d-md-block">
+        <i class="fas fa-chart-pie" style="font-size:4rem;opacity:.3;"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+<div class="row g-4">
+
+<!-- LEFT -->
+<div class="col-lg-7">
+
+  <!-- Persentase AKG -->
+  <div class="card mb-4">
+    <div class="card-header-green">
+      <i class="fas fa-percentage me-2"></i><strong>Persentase Pemenuhan AKG</strong>
+      <small class="ms-2 opacity-75">(Ambang batas 70%)</small>
+    </div>
+    <div class="card-body">
+      {% set nutrients = [
+        ('energi','Energi','kkal'),('protein','Protein','g'),
+        ('lemak','Lemak','g'),('karbohidrat','Karbohidrat','g'),('serat','Serat','g')
+      ] %}
+      {% for key, label, unit in nutrients %}
+      {% set pct = data.pct[key] %}
+      {% set tot = data.total[key] %}
+      {% set akg_val = data.akg[key] %}
+      {% set bar_class = 'pct-bar-ok' if pct>=70 and pct<=110 else ('pct-bar-low' if pct<70 else 'pct-bar-high') %}
+      {% set text_color = '#2E7D32' if pct>=70 and pct<=110 else ('#c62828' if pct<70 else '#E65100') %}
+      <div class="mb-3">
+        <div class="d-flex justify-content-between mb-1">
+          <span class="fw-semibold">{{ label }}</span>
+          <span style="color:{{ text_color }};font-weight:700;">
+            {{ tot }} {{ unit }} / {{ akg_val }} {{ unit }}
+            <span class="ms-1 badge" style="background:{{ text_color }};">{{ pct }}%</span>
+          </span>
+        </div>
+        <div class="progress" style="height:14px;background:#e0e0e0;border-radius:7px;">
+          <div class="pct-bar {{ bar_class }}" style="width:{{ [pct,120]|min }}%;"></div>
+        </div>
+        <div style="font-size:.75rem;color:#888;margin-top:2px;">
+          {% if pct < 70 %}⚠️ Di bawah ambang 70% AKG
+          {% elif pct > 110 %}⬆️ Melebihi 110% AKG
+          {% else %}✅ Mencukupi{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Rules yang Aktif -->
+  <div class="card mb-4">
+    <div class="card-header-blue">
+      <i class="fas fa-brain me-2"></i><strong>Inferensi Forward Chaining – Rules Aktif</strong>
+    </div>
+    <div class="card-body">
+      {% for rule in data.rules %}
+      <div class="rule-card rule-{{ rule.status }}">
+        <div class="d-flex align-items-start gap-2 mb-1">
+          <span class="badge" style="background:{% if rule.status=='defisiensi' %}#1565C0{% elif rule.status=='optimal' %}#2E7D32{% elif rule.status=='baik' %}#388E3C{% else %}#E65100{% endif %};">
+            {{ rule.rule }}
+          </span>
+          <strong>{{ rule.zat }}</strong>
+          <span class="ms-auto badge" style="background:{% if rule.status=='defisiensi' %}#e3f2fd;color:#1565C0{% elif rule.status=='optimal' %}#E8F5E9;color:#2E7D32{% elif rule.status=='baik' %}#E8F5E9;color:#2E7D32{% else %}#FFF3E0;color:#E65100{% endif %};">
+            {{ rule.status|upper }}
+          </span>
+        </div>
+        <div style="font-size:.82rem;color:#555;margin-bottom:.4rem;">
+          <i class="fas fa-code me-1"></i><code style="background:#f5f5f5;padding:1px 4px;border-radius:3px;">IF {{ rule.kondisi }}</code>
+        </div>
+        <div style="font-size:.88rem;">
+          <i class="fas fa-arrow-right me-1" style="color:var(--g);"></i>
+          <strong>{{ rule.konklusi }}</strong>
+        </div>
+        <div style="font-size:.85rem;margin-top:.3rem;color:#444;">
+          <i class="fas fa-utensils me-1" style="color:#1565C0;"></i>{{ rule.rekomendasi }}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Detail Makanan -->
+  <div class="card mb-4">
+    <div class="card-header-green">
+      <i class="fas fa-list me-2"></i><strong>Detail Konsumsi Makanan</strong>
+    </div>
+    <div class="card-body p-0">
+      <div style="overflow-x:auto;">
+      <table class="table food-table mb-0">
+        <thead style="background:#E8F5E9;">
+          <tr>
+            <th>Makanan</th><th class="text-end">Porsi</th>
+            <th class="text-end">Energi</th><th class="text-end">Protein</th>
+            <th class="text-end">Lemak</th><th class="text-end">KH</th><th class="text-end">Serat</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in data.foods %}
+          <tr>
+            <td>{{ f.name }}</td>
+            <td class="text-end">{{ f.porsi }}g</td>
+            <td class="text-end">{{ f.energi }}</td>
+            <td class="text-end">{{ f.protein }}g</td>
+            <td class="text-end">{{ f.lemak }}g</td>
+            <td class="text-end">{{ f.karbohidrat }}g</td>
+            <td class="text-end">{{ f.serat }}g</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot style="background:#E8F5E9;font-weight:700;">
+          <tr>
+            <td>TOTAL</td><td></td>
+            <td class="text-end">{{ data.total.energi }}</td>
+            <td class="text-end">{{ data.total.protein }}g</td>
+            <td class="text-end">{{ data.total.lemak }}g</td>
+            <td class="text-end">{{ data.total.karbohidrat }}g</td>
+            <td class="text-end">{{ data.total.serat }}g</td>
+          </tr>
+        </tfoot>
+      </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- col left -->
+
+<!-- RIGHT -->
+<div class="col-lg-5">
+
+  <!-- Radar Chart -->
+  <div class="card mb-4">
+    <div class="card-header-green">
+      <i class="fas fa-chart-radar me-2"></i><strong>Grafik Pemenuhan AKG</strong>
+    </div>
+    <div class="card-body">
+      <canvas id="radarChart" style="max-height:280px;"></canvas>
+    </div>
+  </div>
+
+  <!-- Ringkasan AKG -->
+  <div class="card mb-4">
+    <div class="card-header-green">
+      <i class="fas fa-table me-2"></i><strong>AKG Anda (Permenkes 28/2019)</strong>
+    </div>
+    <div class="card-body p-0">
+      <table class="table table-sm mb-0">
+        <tr><td>Kelompok</td><td><strong>{{ data.akg.group }} tahun, {{ 'Laki-laki' if data.gender=='L' else 'Perempuan' }}</strong></td></tr>
+        <tr><td>Energi</td><td><strong>{{ data.akg.energi }} kkal/hari</strong></td></tr>
+        <tr><td>Protein</td><td><strong>{{ data.akg.protein }} g/hari</strong></td></tr>
+        <tr><td>Lemak</td><td><strong>{{ data.akg.lemak }} g/hari</strong></td></tr>
+        <tr><td>Karbohidrat</td><td><strong>{{ data.akg.karbohidrat }} g/hari</strong></td></tr>
+        <tr><td>Serat</td><td><strong>{{ data.akg.serat }} g/hari</strong></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- Rekomendasi Makanan -->
+  {% if data.recs %}
+  <div class="card mb-4">
+    <div class="card-header-orange">
+      <i class="fas fa-utensils me-2"></i><strong>Rekomendasi Makanan (dari Dataset)</strong>
+      <small class="d-block opacity-75 mt-1">Top makanan bergizi dari 6.965 item terfilter</small>
+    </div>
+    <div class="card-body">
+      {% set col_labels = {'cal':'Energi','prot':'Protein','fat':'Lemak','carb':'Karbohidrat','fiber':'Serat'} %}
+      {% set col_units  = {'cal':'kkal','prot':'g','fat':'g','carb':'g','fiber':'g'} %}
+      {% for col, items in data.recs.items() %}
+      <div class="mb-3">
+        <h6 class="fw-bold" style="color:var(--org);">
+          <i class="fas fa-fire me-1"></i>Tinggi {{ col_labels.get(col, col) }}
+        </h6>
+        {% for item in items %}
+        <div class="rec-food">
+          <strong>{{ item.name }}</strong>
+          <span class="float-end text-muted">{{ item.val }} {{ col_units.get(col,'') }}/100g</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Aksi -->
+  <div class="card no-print">
+    <div class="card-body d-grid gap-2">
+      <a href="/" class="btn btn-success">
+        <i class="fas fa-plus me-2"></i>Analisis Baru
+      </a>
+      <a href="/history" class="btn btn-outline-secondary">
+        <i class="fas fa-history me-2"></i>Lihat Semua Riwayat
+      </a>
+      <button onclick="window.print()" class="btn btn-outline-secondary">
+        <i class="fas fa-print me-2"></i>Cetak / Simpan PDF
+      </button>
+    </div>
+  </div>
+
+</div><!-- col right -->
+</div>
+</div>
+
+<script>
+const pctData = {
+  energi:      {{ data.pct.energi }},
+  protein:     {{ data.pct.protein }},
+  lemak:       {{ data.pct.lemak }},
+  karbohidrat: {{ data.pct.karbohidrat }},
+  serat:       {{ data.pct.serat }},
+};
+const ctx = document.getElementById('radarChart').getContext('2d');
+new Chart(ctx,{
+  type:'radar',
+  data:{
+    labels:['Energi','Protein','Lemak','Karbohidrat','Serat'],
+    datasets:[{
+      label:'Pemenuhan AKG (%)',
+      data:[pctData.energi,pctData.protein,pctData.lemak,pctData.karbohidrat,pctData.serat],
+      fill:true,
+      backgroundColor:'rgba(46,125,50,0.15)',
+      borderColor:'rgba(46,125,50,0.9)',
+      pointBackgroundColor:'#2E7D32',
+      pointRadius:5,
+    },{
+      label:'Ambang 70%',
+      data:[70,70,70,70,70],
+      fill:false,
+      borderColor:'rgba(198,40,40,0.6)',
+      borderDash:[5,5],
+      pointRadius:0,
+    }]
+  },
+  options:{
+    responsive:true,
+    scales:{r:{min:0,max:130,ticks:{stepSize:25,font:{size:9}},
+      grid:{color:'rgba(0,0,0,.08)'},
+      pointLabels:{font:{size:10,weight:'bold'}}
+    }},
+    plugins:{legend:{position:'bottom',labels:{font:{size:10}}}}
+  }
+});
+</script>
+</body>
+</html>

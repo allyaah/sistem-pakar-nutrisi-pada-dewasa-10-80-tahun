@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Riwayat – NutriCheck</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<style>
+:root{--g:#2E7D32;--gd:#1B5E20;--gl:#66BB6A;--gxl:#E8F5E9;--org:#E65100;}
+body{font-family:'Segoe UI',sans-serif;background:#f4f6f9;}
+.navbar{background:var(--gd)!important;}
+.navbar-brand{font-weight:700;color:#fff!important;}
+.card{border:none;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);}
+.card-header-green{background:var(--g);color:#fff;border-radius:12px 12px 0 0!important;padding:1rem 1.25rem;}
+.history-card{border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.07);
+  margin-bottom:1rem;overflow:hidden;transition:transform .2s,box-shadow .2s;}
+.history-card:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,.12);}
+.status-bar{width:6px;min-height:100%;border-radius:0;}
+.status-optimal .status-bar{background:var(--gd);}
+.status-baik .status-bar{background:var(--g);}
+.status-defisiensi .status-bar{background:#1565C0;}
+.status-lebih .status-bar{background:var(--org);}
+.badge-status-optimal{background:#E8F5E9;color:var(--gd);}
+.badge-status-baik{background:#E8F5E9;color:var(--g);}
+.badge-status-defisiensi{background:#e3f2fd;color:#1565C0;}
+.badge-status-lebih{background:#FFF3E0;color:var(--org);}
+.mini-pct{height:6px;background:#e0e0e0;border-radius:3px;margin-top:2px;}
+.mini-bar-ok{background:var(--g);}
+.mini-bar-low{background:#e53935;}
+.mini-bar-high{background:var(--org);}
+</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg shadow-sm">
+  <div class="container">
+    <a class="navbar-brand" href="/"><i class="fas fa-leaf me-2"></i>NutriCheck</a>
+    <div class="ms-auto">
+      <a href="/" class="btn btn-outline-light btn-sm me-2">
+        <i class="fas fa-plus me-1"></i>Analisis Baru
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-4">
+  <div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h3 class="fw-bold mb-1"><i class="fas fa-history me-2" style="color:var(--g);"></i>Riwayat Analisis Gizi</h3>
+      <div class="text-muted">{{ results|length }} hasil tersimpan</div>
+    </div>
+    {% if results %}
+    <div class="d-flex gap-2">
+      <input type="text" id="searchInput" class="form-control" placeholder="Cari nama..." style="max-width:220px;"
+        oninput="filterHistory(this.value)">
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not results %}
+  <div class="card text-center py-5">
+    <div class="card-body">
+      <i class="fas fa-inbox fa-3x mb-3" style="color:#ccc;"></i>
+      <h5 class="text-muted">Belum ada riwayat analisis</h5>
+      <a href="/" class="btn btn-success mt-2">
+        <i class="fas fa-plus me-2"></i>Mulai Analisis Pertama
+      </a>
+    </div>
+  </div>
+  {% else %}
+
+  <div id="historyList">
+  {% for r in results %}
+  {% set sc = 'status-' + r.overall %}
+  <div class="history-card {{ sc }}" data-nama="{{ r.nama|lower }}">
+    <div class="d-flex">
+      <div class="status-bar {{ sc }}"></div>
+      <div class="flex-grow-1 p-3">
+        <div class="row align-items-center g-2">
+          <div class="col-md-3">
+            <div class="fw-bold">{{ r.nama }}</div>
+            <div class="text-muted" style="font-size:.82rem;">
+              {{ r.usia }} thn · {{ 'Laki-laki' if r.gender=='L' else 'Perempuan' }} · Grp {{ r.grp }}
+            </div>
+            <div class="text-muted" style="font-size:.78rem;">
+              <i class="fas fa-clock me-1"></i>{{ r.created_at }}
+            </div>
+          </div>
+
+          <div class="col-md-5">
+            {% set nutrient_keys = [('energi','E'),('protein','P'),('lemak','L'),('karbohidrat','KH'),('serat','S')] %}
+            <div class="row g-1">
+              {% for key, lbl in nutrient_keys %}
+              {% set pv = r.pct[key] %}
+              {% set bc = 'mini-bar-ok' if pv>=70 and pv<=110 else ('mini-bar-low' if pv<70 else 'mini-bar-high') %}
+              <div class="col">
+                <div style="font-size:.72rem;color:#888;">{{ lbl }}</div>
+                <div style="font-size:.8rem;font-weight:600;color:{% if pv>=70 and pv<=110 %}#2E7D32{% elif pv<70 %}#c62828{% else %}#E65100{% endif %};">
+                  {{ pv }}%
+                </div>
+                <div class="mini-pct">
+                  <div class="{{ bc }}" style="width:{{ [pv,100]|min }}%;height:100%;border-radius:3px;"></div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="col-md-2 text-center">
+            <span class="badge badge-status-{{ r.overall }} px-3 py-2" style="font-size:.82rem;border-radius:20px;">
+              {% if r.overall=='optimal' %}<i class="fas fa-star me-1"></i>OPTIMAL
+              {% elif r.overall=='baik' %}<i class="fas fa-check me-1"></i>BAIK
+              {% elif r.overall=='defisiensi' %}<i class="fas fa-exclamation-triangle me-1"></i>{{ r.n_defisiensi }} DEFISIENSI
+              {% else %}<i class="fas fa-arrow-up me-1"></i>KELEBIHAN
+              {% endif %}
+            </span>
+          </div>
+
+          <div class="col-md-2 text-end">
+            <a href="/result/{{ r.id }}" class="btn btn-sm btn-outline-secondary me-1">
+              <i class="fas fa-eye"></i>
+            </a>
+            <form action="/history/delete/{{ r.id }}" method="post" style="display:inline;"
+              onsubmit="return confirm('Hapus riwayat ini?')">
+              <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="fas fa-trash"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+  </div>
+
+  {% endif %}
+</div>
+
+<script>
+function filterHistory(q){
+  q = q.toLowerCase();
+  document.querySelectorAll('.history-card').forEach(el=>{
+    const nama = el.dataset.nama||'';
+    el.style.display = nama.includes(q) ? '' : 'none';
+  });
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

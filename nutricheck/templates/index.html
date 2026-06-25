@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NutriCheck – Sistem Pakar Rekomendasi Gizi</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+<style>
+:root{--g:#2E7D32;--gd:#1B5E20;--gl:#66BB6A;--gxl:#E8F5E9;--org:#E65100;}
+body{font-family:'Segoe UI',sans-serif;background:#f4f6f9;}
+.navbar{background:var(--gd)!important;}
+.navbar-brand{font-weight:700;font-size:1.3rem;color:#fff!important;}
+.hero{background:linear-gradient(135deg,var(--gd) 0%,var(--g) 60%,var(--gl) 100%);
+  color:#fff;padding:3rem 0 2rem;}
+.hero h1{font-weight:800;font-size:2rem;}
+.card{border:none;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);}
+.card-header-green{background:var(--g);color:#fff;border-radius:12px 12px 0 0!important;padding:1rem 1.25rem;}
+.btn-green{background:var(--g);color:#fff;border:none;border-radius:8px;font-weight:600;}
+.btn-green:hover{background:var(--gd);color:#fff;}
+.btn-outline-green{border:2px solid var(--g);color:var(--g);border-radius:8px;font-weight:600;}
+.btn-outline-green:hover{background:var(--g);color:#fff;}
+.food-item{background:#fff;border:1px solid #e0e0e0;border-radius:10px;
+  padding:.75rem 1rem;margin-bottom:.5rem;display:flex;align-items:center;gap:.75rem;}
+.food-item .food-name{flex:1;font-weight:600;font-size:.9rem;}
+.food-item .food-gizi{font-size:.78rem;color:#666;}
+.food-item .btn-remove{border:none;background:none;color:#e53935;font-size:1rem;cursor:pointer;}
+#autocomplete-list{position:absolute;z-index:1000;background:#fff;
+  border:1px solid #ddd;border-radius:8px;max-height:250px;overflow-y:auto;
+  box-shadow:0 4px 16px rgba(0,0,0,.12);width:100%;}
+#autocomplete-list .ac-item{padding:.6rem 1rem;cursor:pointer;font-size:.88rem;
+  border-bottom:1px solid #f0f0f0;}
+#autocomplete-list .ac-item:hover{background:var(--gxl);}
+.badge-grp{background:var(--gl);color:#fff;font-size:.75rem;padding:.3rem .6rem;border-radius:20px;}
+.info-box{background:var(--gxl);border-left:4px solid var(--g);
+  border-radius:0 8px 8px 0;padding:.75rem 1rem;font-size:.88rem;}
+.step-badge{width:2rem;height:2rem;background:var(--g);color:#fff;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:.9rem;flex-shrink:0;}
+#loadingOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);
+  z-index:9999;align-items:center;justify-content:center;}
+#loadingOverlay.active{display:flex;}
+.spinner-border-green{color:var(--g);}
+</style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg shadow-sm">
+  <div class="container">
+    <a class="navbar-brand" href="/"><i class="fas fa-leaf me-2"></i>NutriCheck</a>
+    <div class="ms-auto">
+      <a href="/history" class="btn btn-outline-light btn-sm">
+        <i class="fas fa-history me-1"></i>Riwayat
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-md-8">
+        <h1><i class="fas fa-heartbeat me-2"></i>Sistem Pakar Rekomendasi Gizi</h1>
+        <p class="mb-0 opacity-90">Evaluasi kecukupan gizi harian berdasarkan standar AKG Permenkes No. 28 Tahun 2019<br>
+        Untuk usia <strong>10–80 tahun</strong>, laki-laki dan perempuan</p>
+      </div>
+      <div class="col-md-4 text-end d-none d-md-block">
+        <i class="fas fa-apple-alt" style="font-size:5rem;opacity:.3;"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+<div class="row g-4">
+
+<!-- LEFT: Form Input -->
+<div class="col-lg-7">
+  <div class="card">
+    <div class="card-header-green">
+      <i class="fas fa-user-edit me-2"></i><strong>Data Profil & Konsumsi Makanan</strong>
+    </div>
+    <div class="card-body p-4">
+
+      <!-- Step 1: Profil -->
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="step-badge">1</div>
+        <h6 class="mb-0 fw-bold">Data Profil</h6>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <label class="form-label fw-semibold">Nama</label>
+          <input type="text" id="nama" class="form-control" placeholder="Nama Anda" value="">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Usia <span class="text-muted">(10–80)</span></label>
+          <input type="number" id="usia" class="form-control" min="10" max="80" value="25"
+            oninput="onUsiaChange()">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Jenis Kelamin</label>
+          <select id="gender" class="form-select" onchange="onUsiaChange()">
+            <option value="L">Laki-laki</option>
+            <option value="P">Perempuan</option>
+          </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+          <div id="grpBadge" class="badge-grp w-100 text-center py-2">–</div>
+        </div>
+      </div>
+
+      <!-- AKG Display -->
+      <div class="info-box mb-4" id="akgInfo">
+        Masukkan usia dan gender untuk melihat nilai AKG Anda.
+      </div>
+
+      <!-- Step 2: Makanan -->
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="step-badge">2</div>
+        <h6 class="mb-0 fw-bold">Tambah Makanan yang Dikonsumsi Hari Ini</h6>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-8 position-relative">
+          <input type="text" id="foodSearch" class="form-control"
+            placeholder="Cari nama makanan (English)..."
+            oninput="onFoodSearch()" autocomplete="off">
+          <div id="autocomplete-list"></div>
+        </div>
+        <div class="col-2">
+          <input type="number" id="foodPorsi" class="form-control" placeholder="Gram" min="1" value="100">
+        </div>
+        <div class="col-2">
+          <button class="btn btn-green w-100" onclick="addFood()">
+            <i class="fas fa-plus"></i>
+          </button>
+        </div>
+      </div>
+      <div class="text-muted" style="font-size:.8rem;">
+        <i class="fas fa-info-circle me-1"></i>
+        Dataset: 6.965 makanan terfilter (alkohol, minyak murni, baking powder sudah dikeluarkan)
+      </div>
+
+      <!-- Food list -->
+      <div id="foodList" class="mt-3"></div>
+
+      <!-- Total -->
+      <div id="totalBox" class="mt-3" style="display:none;">
+        <div class="card" style="background:#f8f9fa;border:1px solid #e0e0e0;">
+          <div class="card-body py-2 px-3">
+            <div class="row text-center g-1" id="totalRow"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <div class="mt-4">
+        <button class="btn btn-green w-100 py-2" style="font-size:1.05rem;" onclick="submitAnalysis()">
+          <i class="fas fa-brain me-2"></i>Analisis & Dapatkan Rekomendasi
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT: Info Panel -->
+<div class="col-lg-5">
+  <div class="card mb-4">
+    <div class="card-header-green">
+      <i class="fas fa-table me-2"></i><strong>Tabel AKG Permenkes 28/2019</strong>
+    </div>
+    <div class="card-body p-0">
+      <div style="overflow-x:auto;">
+      <table class="table table-sm table-striped mb-0" style="font-size:.8rem;">
+        <thead style="background:#E8F5E9;">
+          <tr><th>Kelompok</th><th>G</th><th>E(kkal)</th><th>P(g)</th><th>L(g)</th><th>KH(g)</th><th>S(g)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>10–12 thn</td><td>L</td><td>2.000</td><td>50</td><td>65</td><td>300</td><td>28</td></tr>
+          <tr><td>10–12 thn</td><td>P</td><td>1.900</td><td>55</td><td>65</td><td>280</td><td>27</td></tr>
+          <tr><td>13–15 thn</td><td>L</td><td>2.400</td><td>70</td><td>80</td><td>350</td><td>34</td></tr>
+          <tr><td>13–15 thn</td><td>P</td><td>2.050</td><td>65</td><td>70</td><td>300</td><td>29</td></tr>
+          <tr><td>16–18 thn</td><td>L</td><td>2.650</td><td>75</td><td>85</td><td>400</td><td>37</td></tr>
+          <tr><td>16–18 thn</td><td>P</td><td>2.100</td><td>65</td><td>70</td><td>300</td><td>29</td></tr>
+          <tr><td>19–29 thn</td><td>L</td><td>2.650</td><td>65</td><td>75</td><td>430</td><td>37</td></tr>
+          <tr><td>19–29 thn</td><td>P</td><td>2.250</td><td>60</td><td>65</td><td>360</td><td>32</td></tr>
+          <tr><td>30–49 thn</td><td>L</td><td>2.550</td><td>65</td><td>70</td><td>415</td><td>36</td></tr>
+          <tr><td>30–49 thn</td><td>P</td><td>2.150</td><td>60</td><td>60</td><td>340</td><td>30</td></tr>
+          <tr><td>50–64 thn</td><td>L</td><td>2.150</td><td>65</td><td>60</td><td>340</td><td>30</td></tr>
+          <tr><td>50–64 thn</td><td>P</td><td>1.800</td><td>60</td><td>50</td><td>280</td><td>25</td></tr>
+          <tr><td>65–80 thn</td><td>L</td><td>1.800</td><td>64</td><td>50</td><td>275</td><td>25</td></tr>
+          <tr><td>65–80 thn</td><td>P</td><td>1.550</td><td>58</td><td>45</td><td>230</td><td>22</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header-green">
+      <i class="fas fa-lightbulb me-2"></i><strong>Cara Penggunaan</strong>
+    </div>
+    <div class="card-body">
+      <div class="d-flex gap-3 mb-3">
+        <div class="step-badge" style="background:#1565C0;">1</div>
+        <div><strong>Isi profil</strong> – masukkan nama, usia (10–80), dan jenis kelamin</div>
+      </div>
+      <div class="d-flex gap-3 mb-3">
+        <div class="step-badge" style="background:#1565C0;">2</div>
+        <div><strong>Tambah makanan</strong> – cari nama makanan, masukkan porsi dalam gram</div>
+      </div>
+      <div class="d-flex gap-3 mb-3">
+        <div class="step-badge" style="background:#1565C0;">3</div>
+        <div><strong>Analisis</strong> – sistem mengevaluasi menggunakan 27 forward chaining rules</div>
+      </div>
+      <div class="d-flex gap-3">
+        <div class="step-badge" style="background:#1565C0;">4</div>
+        <div><strong>Hasil tersimpan</strong> – lihat riwayat di menu Riwayat</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- row -->
+</div><!-- container -->
+
+<!-- Loading Overlay -->
+<div id="loadingOverlay">
+  <div class="text-center text-white">
+    <div class="spinner-border" role="status" style="width:3rem;height:3rem;color:var(--gl);"></div>
+    <div class="mt-3 fs-5">Menganalisis data gizi...</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script>
+const AKG_DATA = {
+  'L_10-12':{e:2000,p:50,l:65,k:300,s:28},  'P_10-12':{e:1900,p:55,l:65,k:280,s:27},
+  'L_13-15':{e:2400,p:70,l:80,k:350,s:34},  'P_13-15':{e:2050,p:65,l:70,k:300,s:29},
+  'L_16-18':{e:2650,p:75,l:85,k:400,s:37},  'P_16-18':{e:2100,p:65,l:70,k:300,s:29},
+  'L_19-29':{e:2650,p:65,l:75,k:430,s:37},  'P_19-29':{e:2250,p:60,l:65,k:360,s:32},
+  'L_30-49':{e:2550,p:65,l:70,k:415,s:36},  'P_30-49':{e:2150,p:60,l:60,k:340,s:30},
+  'L_50-64':{e:2150,p:65,l:60,k:340,s:30},  'P_50-64':{e:1800,p:60,l:50,k:280,s:25},
+  'L_65-80':{e:1800,p:64,l:50,k:275,s:25},  'P_65-80':{e:1550,p:58,l:45,k:230,s:22},
+};
+
+function getGroup(usia){
+  if(usia>=10&&usia<=12)return'10-12';
+  if(usia>=13&&usia<=15)return'13-15';
+  if(usia>=16&&usia<=18)return'16-18';
+  if(usia>=19&&usia<=29)return'19-29';
+  if(usia>=30&&usia<=49)return'30-49';
+  if(usia>=50&&usia<=64)return'50-64';
+  if(usia>=65&&usia<=80)return'65-80';
+  return null;
+}
+
+let foods = [];
+let acTimer = null;
+let selectedFood = null;
+
+function onUsiaChange(){
+  const usia = parseInt(document.getElementById('usia').value)||0;
+  const g    = document.getElementById('gender').value;
+  const grp  = getGroup(usia);
+  const badge= document.getElementById('grpBadge');
+  const info = document.getElementById('akgInfo');
+  if(!grp||usia<10||usia>80){
+    badge.textContent='–';
+    info.innerHTML='<i class="fas fa-exclamation-circle me-1 text-danger"></i>Usia harus antara <strong>10–80 tahun</strong>';
+    return;
+  }
+  const label = g==='L'?'Laki-laki':'Perempuan';
+  badge.textContent=`${label}, ${grp} thn`;
+  const akg = AKG_DATA[`${g}_${grp}`];
+  info.innerHTML=`<i class="fas fa-check-circle me-1" style="color:var(--g)"></i>
+    <strong>AKG Anda:</strong>
+    Energi <b>${akg.e.toLocaleString()} kkal</b> &nbsp;|&nbsp;
+    Protein <b>${akg.p} g</b> &nbsp;|&nbsp;
+    Lemak <b>${akg.l} g</b> &nbsp;|&nbsp;
+    KH <b>${akg.k} g</b> &nbsp;|&nbsp;
+    Serat <b>${akg.s} g</b>`;
+  updateTotalDisplay();
+}
+
+function onFoodSearch(){
+  clearTimeout(acTimer);
+  const q = document.getElementById('foodSearch').value.trim();
+  if(q.length<2){ document.getElementById('autocomplete-list').innerHTML=''; return; }
+  const usia = parseInt(document.getElementById('usia').value)||25;
+  acTimer = setTimeout(()=>{
+    fetch(`/api/search?q=${encodeURIComponent(q)}&usia=${usia}`)
+      .then(r=>r.json()).then(data=>{
+        const list = document.getElementById('autocomplete-list');
+        if(!data.length){ list.innerHTML=''; return; }
+        list.innerHTML = data.map(d=>`
+          <div class="ac-item" onclick="selectFood(${JSON.stringify(d).replace(/"/g,'&quot;')})">
+            <strong>${d.name}</strong>
+            <span class="text-muted ms-2" style="font-size:.78rem;">
+              ${d.cal} kkal | P:${d.prot}g | L:${d.fat}g | KH:${d.carb}g
+            </span>
+          </div>`).join('');
+      });
+  }, 300);
+}
+
+function selectFood(food){
+  selectedFood = food;
+  document.getElementById('foodSearch').value = food.name;
+  document.getElementById('autocomplete-list').innerHTML='';
+}
+
+function addFood(){
+  const name = document.getElementById('foodSearch').value.trim();
+  const porsi = parseFloat(document.getElementById('foodPorsi').value)||100;
+  if(!name){ alert('Masukkan nama makanan terlebih dahulu'); return; }
+  if(porsi<=0){ alert('Masukkan porsi yang valid'); return; }
+
+  // Use selected food data or fetch it
+  if(selectedFood && selectedFood.name===name){
+    pushFood(name, porsi, selectedFood);
+  } else {
+    fetch(`/api/food_info?name=${encodeURIComponent(name)}`)
+      .then(r=>r.json()).then(info=>{
+        if(!info||!info.name){ alert('Makanan tidak ditemukan. Pilih dari dropdown.'); return; }
+        pushFood(name, porsi, info);
+      });
+  }
+}
+
+function pushFood(name, porsi, info){
+  const f = parseFloat(porsi)/100;
+  const item = {
+    name, porsi:parseFloat(porsi),
+    e: parseFloat(((info.cal||0)*f).toFixed(1)),
+    p: parseFloat(((info.prot||0)*f).toFixed(1)),
+    l: parseFloat(((info.fat||0)*f).toFixed(1)),
+    k: parseFloat(((info.carb||0)*f).toFixed(1)),
+    s: parseFloat(((info.fiber||0)*f).toFixed(1)),
+  };
+  foods.push(item);
+  document.getElementById('foodSearch').value='';
+  document.getElementById('foodPorsi').value='100';
+  selectedFood = null;
+  renderFoodList();
+  updateTotalDisplay();
+}
+
+function removeFood(idx){
+  foods.splice(idx,1);
+  renderFoodList();
+  updateTotalDisplay();
+}
+
+function renderFoodList(){
+  const el = document.getElementById('foodList');
+  if(!foods.length){ el.innerHTML='<div class="text-muted text-center py-3">Belum ada makanan ditambahkan</div>'; return; }
+  el.innerHTML = foods.map((f,i)=>`
+    <div class="food-item">
+      <div>
+        <div class="food-name">${f.name}</div>
+        <div class="food-gizi">${f.porsi}g &nbsp;·&nbsp; ${f.e} kkal &nbsp;·&nbsp; P:${f.p}g &nbsp;·&nbsp; L:${f.l}g &nbsp;·&nbsp; KH:${f.k}g &nbsp;·&nbsp; Serat:${f.s}g</div>
+      </div>
+      <button class="food-item btn-remove ms-auto" onclick="removeFood(${i})">
+        <i class="fas fa-times-circle"></i>
+      </button>
+    </div>`).join('');
+}
+
+function updateTotalDisplay(){
+  const box = document.getElementById('totalBox');
+  const row = document.getElementById('totalRow');
+  if(!foods.length){ box.style.display='none'; return; }
+  box.style.display='block';
+  const usia = parseInt(document.getElementById('usia').value)||25;
+  const g    = document.getElementById('gender').value;
+  const grp  = getGroup(usia);
+  const akg  = grp ? AKG_DATA[`${g}_${grp}`] : null;
+  const totE = foods.reduce((a,f)=>a+f.e,0).toFixed(0);
+  const totP = foods.reduce((a,f)=>a+f.p,0).toFixed(1);
+  const totL = foods.reduce((a,f)=>a+f.l,0).toFixed(1);
+  const totK = foods.reduce((a,f)=>a+f.k,0).toFixed(0);
+  const totS = foods.reduce((a,f)=>a+f.s,0).toFixed(1);
+
+  function pctColor(val, ref){
+    if(!ref) return '';
+    const p = val/ref*100;
+    return p<70?'color:#e53935':p>110?'color:#E65100':'color:#2E7D32';
+  }
+  function pctLabel(val, ref){
+    if(!ref) return '';
+    return `<small style="${pctColor(val,ref)}">(${(val/ref*100).toFixed(0)}%)</small>`;
+  }
+
+  row.innerHTML = `
+    <div class="col"><div style="font-size:.8rem;color:#666;">Energi</div>
+      <div class="fw-bold" style="${pctColor(totE,akg?.e)}">${totE}</div>
+      ${akg?pctLabel(totE,akg.e):''}
+    </div>
+    <div class="col"><div style="font-size:.8rem;color:#666;">Protein</div>
+      <div class="fw-bold" style="${pctColor(totP,akg?.p)}">${totP}g</div>
+      ${akg?pctLabel(totP,akg.p):''}
+    </div>
+    <div class="col"><div style="font-size:.8rem;color:#666;">Lemak</div>
+      <div class="fw-bold" style="${pctColor(totL,akg?.l)}">${totL}g</div>
+      ${akg?pctLabel(totL,akg.l):''}
+    </div>
+    <div class="col"><div style="font-size:.8rem;color:#666;">KH</div>
+      <div class="fw-bold" style="${pctColor(totK,akg?.k)}">${totK}g</div>
+      ${akg?pctLabel(totK,akg.k):''}
+    </div>
+    <div class="col"><div style="font-size:.8rem;color:#666;">Serat</div>
+      <div class="fw-bold" style="${pctColor(totS,akg?.s)}">${totS}g</div>
+      ${akg?pctLabel(totS,akg.s):''}
+    </div>`;
+}
+
+function submitAnalysis(){
+  const nama   = document.getElementById('nama').value.trim()||'Pengguna';
+  const usia   = parseInt(document.getElementById('usia').value);
+  const gender = document.getElementById('gender').value;
+  if(isNaN(usia)||usia<10||usia>80){ alert('Usia harus antara 10–80 tahun'); return; }
+  if(!foods.length){ alert('Tambahkan minimal 1 makanan terlebih dahulu'); return; }
+
+  document.getElementById('loadingOverlay').classList.add('active');
+
+  const payload = {
+    nama, usia, gender,
+    foods: foods.map(f=>({name:f.name, porsi:f.porsi}))
+  };
+
+  fetch('/analyze', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  }).then(r=>r.json()).then(data=>{
+    if(data.error){ alert(data.error); document.getElementById('loadingOverlay').classList.remove('active'); return; }
+    window.location.href = data.redirect;
+  }).catch(err=>{
+    console.error(err);
+    document.getElementById('loadingOverlay').classList.remove('active');
+    alert('Terjadi kesalahan. Coba lagi.');
+  });
+}
+
+// Close autocomplete on outside click
+document.addEventListener('click', e=>{
+  if(!e.target.closest('#foodSearch') && !e.target.closest('#autocomplete-list')){
+    document.getElementById('autocomplete-list').innerHTML='';
+  }
+});
+
+// Enter key on food search
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('foodSearch').addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ addFood(); }
+  });
+  document.getElementById('foodPorsi').addEventListener('keydown', e=>{
+    if(e.key==='Enter'){ addFood(); }
+  });
+  onUsiaChange();
+});
+</script>
+</body>
+</html>
